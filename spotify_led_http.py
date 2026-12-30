@@ -18,9 +18,19 @@ INDEX_HTML_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "inde
 def run_lights(source, controller, sender):
     """Turn each buffer of audio into one frame of light, forever."""
     meter = LevelMeter()
+    connected = True
     try:
         while True:
-            sender.send(controller.render(meter.brightness(source.read())))
+            frame = controller.render(meter.brightness(source.read()))
+            try:
+                sender.send(frame)
+                if not connected:
+                    print("WLED is reachable again.")
+                connected = True
+            except OSError as e:  # e.g. Wi-Fi dropped; keep trying
+                if connected:
+                    print(f"Can't reach WLED, still trying: {e}")
+                connected = False
             time.sleep(0.01)
     finally:
         source.close()

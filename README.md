@@ -26,7 +26,7 @@ pip install -r requirements.txt
 Then create `config_local.py` with your controller's address. Git ignores this file.
 
 ```python
-WLED_HOST = "192.168.1.50"   # IP or mDNS name
+WLED_HOST = "wled-abc123.local"   # a name keeps working if the IP changes
 ```
 
 It can override anything in [config.py](config.py), such as `COLOR_ORDER` if colors look swapped, or the cube's dimensions:
