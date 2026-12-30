@@ -18,10 +18,9 @@ from led_effects.linear import Agents, Pulse, Twinkle
 LINEAR_EFFECTS = {"pulse": Pulse, "twinkle": Twinkle, "agents": Agents}
 CUBE_EFFECTS = {"volume_meter": VolumeMeter, "embers": RisingEmbers}
 
-# A peak is the level reaching PEAK_LEVEL. It must fall below PEAK_RESET before
-# the next one counts, so a single loud moment isn't counted many times.
+# A peak is the level rising to PEAK_LEVEL, the same rule Agents uses to flip
+# direction. It counts again once the level has dropped back below.
 PEAK_LEVEL = 0.9 * 255
-PEAK_RESET = 0.7 * 255
 
 # These effects treat both palette color modes the same way.
 SAME_PALETTE_MODES = {"agents", "embers"}
@@ -131,10 +130,8 @@ class Controller:
 
     def _change_on_peak(self, brightness):
         """When the audio peaks, maybe change one visible thing."""
-        if brightness < PEAK_RESET:
-            self._in_peak = False
-        elif brightness >= PEAK_LEVEL and not self._in_peak:
-            self._in_peak = True
+        was_in_peak, self._in_peak = self._in_peak, brightness >= PEAK_LEVEL
+        if self._in_peak and not was_in_peak:
             if random.random() < self._settings["peak_chance"]:
                 self._change_one()
 
