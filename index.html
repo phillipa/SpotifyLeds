@@ -185,11 +185,16 @@ input[type=number] {
   <input type="color" id="color">
 </div>
 
-<h2>Auto-Rotate</h2>
+<h2>Automatic changes</h2>
 <div class="row">
-  <label>Interval (s, 0 = off)</label>
+  <label for="randomize_interval">Randomize everything every (s, 0 = off)</label>
   <input type="range" id="randomize_interval" min="0" max="300" step="5">
   <span class="val" data-for="randomize_interval"></span>
+</div>
+<div class="row">
+  <label for="peak_chance">Chance of a change on loud peaks (0 = off)</label>
+  <input type="range" id="peak_chance" min="0" max="1" step="0.01">
+  <span class="val" data-for="peak_chance"></span>
 </div>
 <button class="btn" id="randomize_now">Randomize now</button>
 
@@ -289,7 +294,12 @@ function applyAudio() {
 
 function applyState() {
   applyAudio();
+  applyLook();
+  applyInputs();
+}
 
+// Mode and colors, which the server can also change by itself
+function applyLook() {
   // Build segmented controls once based on enums returned by /state
   if (state.modes && document.querySelectorAll("#mode button").length === 0)
     buildSeg("mode", state.modes);
@@ -321,6 +331,13 @@ function applyState() {
     document.getElementById("color").value = rgbToHex(state.color);
   }
 
+  // Show/hide mode-specific sections
+  document.querySelectorAll(".mode-section").forEach(s => {
+    s.classList.toggle("hidden", s.id !== "section-" + state.mode);
+  });
+}
+
+function applyInputs() {
   // Sliders — only update value display + position if not actively focused
   document.querySelectorAll("input[type=range]").forEach(inp => {
     if (state[inp.id] !== undefined && document.activeElement !== inp) {
@@ -336,11 +353,6 @@ function applyState() {
       inp.value = state[inp.id];
     }
   });
-
-  // Show/hide mode-specific sections
-  document.querySelectorAll(".mode-section").forEach(s => s.classList.add("hidden"));
-  const sec = document.getElementById("section-" + state.mode);
-  if (sec) sec.classList.remove("hidden");
 }
 
 async function send(patch) {
@@ -407,17 +419,19 @@ document.getElementById("rescan_audio").addEventListener("click", () => {
   fetch("/rescan_audio", { method: "POST" }).catch(console.error);
 });
 
-// Devices come and go, so keep that part of the page current. Leave the rest
-// alone so a slider being dragged doesn't jump.
+// Devices come and go, and peaks change the look, so keep those parts of the
+// page current. Leave the sliders alone so one being dragged doesn't jump.
 setInterval(async () => {
   if (posting || document.hidden) return;
   try {
     const latest = await (await fetch("/state")).json();
     if (posting) return;
-    ["audio_input", "audio_inputs", "audio_error", "mic_cutoff_applies"].forEach(k => {
+    ["audio_input", "audio_inputs", "audio_error", "mic_cutoff_applies",
+     "mode", "color_mode", "palette", "color"].forEach(k => {
       state[k] = latest[k];
     });
     applyAudio();
+    applyLook();
   } catch (e) {
     console.error(e);
   }

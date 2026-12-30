@@ -77,6 +77,7 @@ def defaults(linear_leds):
         "palette": "purplesgreens",
         "color": [255, 255, 255],
         "randomize_interval": 0.0,  # seconds; 0 = off
+        "peak_chance": 0.1,         # chance that a loud peak changes one thing; 0 = off
         **{key: control.default for key, control in CONTROLS.items()},
     }
 
@@ -107,6 +108,7 @@ _CLEANERS = {
     "color": _color,
     "linear_leds": lambda v: int(_number(v, 1, MAX_LINEAR_LEDS)),
     "randomize_interval": lambda v: _number(v, 0, 300),
+    "peak_chance": lambda v: _number(v, 0, 1),
     **{key: control.clean for key, control in CONTROLS.items()},
 }
 
