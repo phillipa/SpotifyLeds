@@ -16,10 +16,10 @@ free, without needing to know how the four lines join at the pillars:
 
 import random
 
-from led_effects.common import _ColoredEffect
+from led_effects.common import ColoredEffect
 
 
-class Cube(_ColoredEffect):
+class Cube(ColoredEffect):
     """Bottom face always lit; four vertical columns rise together with audio.
 
     All four vertical columns reach the same height each frame, scaled by the
@@ -53,7 +53,7 @@ class Cube(_ColoredEffect):
         return out
 
 
-class RisingEmbers(_ColoredEffect):
+class RisingEmbers(ColoredEffect):
     """Sparks born on the floor that drift upward, leaving fading trails.
 
     Each ember is spawned somewhere on a line's floor segment and then walks

@@ -77,7 +77,21 @@ def palette_gradient(stops, num_leds, loop=False):
     return out
 
 
-class _ColoredEffect:
+class Effect:
+    """Base for all effects: call with (pixels, brightness 0-255) to get a frame.
+
+    `pixels` is the current palette spread over the strip, one color per LED.
+    """
+    def __init__(self, num_leds, color_mode="palette_linear", color=(255, 255, 255)):
+        self.num_leds = num_leds
+        self.color_mode = color_mode
+        self.color = tuple(color)
+
+    def recolor(self):
+        """Drop any remembered colors, because the palette or color changed."""
+
+
+class ColoredEffect(Effect):
     """Base for effects that produce one stable color per LED each frame.
 
     color_mode:
@@ -85,12 +99,14 @@ class _ColoredEffect:
       - "palette_linear": LED i uses pixels[i] (rotates with the palette)
       - "palette_random": LED i uses a random palette color, snapshotted on
                           first call so the assignment stays stable across frames
-                          (otherwise it would flicker every frame).
+                          (otherwise it would flicker every frame). recolor()
+                          takes a new snapshot.
     """
     def __init__(self, num_leds, color_mode="palette_linear", color=(255, 255, 255)):
-        self.num_leds = num_leds
-        self.color_mode = color_mode
-        self.color = tuple(color)
+        super().__init__(num_leds, color_mode, color)
+        self._random_colors = None
+
+    def recolor(self):
         self._random_colors = None
 
     def _resolve_colors(self, pixels):

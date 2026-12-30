@@ -177,6 +177,8 @@ def apply_settings(changed_keys):
 
     if "color" in changed_keys:
         effect_fn.color = tuple(settings["color"])
+    if {"color", "palette"} & changed_keys:
+        effect_fn.recolor()
 
     s = settings
     m = s["mode"]
