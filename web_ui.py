@@ -1,11 +1,12 @@
 """HTTP server for the LED control web UI.
 
-The server is intentionally agnostic about state management — it takes three
+The server is intentionally agnostic about state management — it takes four
 callables that handle synchronization themselves:
 
   get_state()         -> dict   (current settings + enum metadata)
   apply_patch(patch)  -> dict   (mutates state from a JSON patch, returns new state)
   randomize()         -> dict   (re-rolls mode/palette/color, returns new state)
+  rescan_audio()      -> dict   (looks for new audio devices, returns state)
 
 Plus a path to the static index.html that the page is served from.
 """
@@ -14,7 +15,7 @@ import json
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
 
-def make_handler(get_state, apply_patch, randomize, index_html_path):
+def make_handler(get_state, apply_patch, randomize, rescan_audio, index_html_path):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
             pass  # silence default access logging
@@ -62,6 +63,8 @@ def make_handler(get_state, apply_patch, randomize, index_html_path):
                 self._send_json(200, apply_patch(patch))
             elif self.path == "/randomize":
                 self._send_json(200, randomize())
+            elif self.path == "/rescan_audio":
+                self._send_json(200, rescan_audio())
             else:
                 self.send_response(404)
                 self.end_headers()
@@ -69,7 +72,7 @@ def make_handler(get_state, apply_patch, randomize, index_html_path):
     return Handler
 
 
-def serve(host, port, get_state, apply_patch, randomize, index_html_path):
+def serve(host, port, get_state, apply_patch, randomize, rescan_audio, index_html_path):
     """Build an HTTPServer wired to the given callables. Caller drives serve_forever."""
-    handler = make_handler(get_state, apply_patch, randomize, index_html_path)
+    handler = make_handler(get_state, apply_patch, randomize, rescan_audio, index_html_path)
     return HTTPServer((host, port), handler)

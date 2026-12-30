@@ -1,11 +1,12 @@
 # SpotifyLeds
 
-Audio-reactive lighting for an LED cube. It captures system audio (e.g. Spotify) on macOS, renders an effect pixel by pixel, and streams the frames over UDP to a [WLED](https://kno.wled.ge/) controller. A mobile-friendly web page lets you change the effect, palette and tuning live.
+Audio-reactive lighting for an LED cube. It listens to system audio (e.g. Spotify) or a microphone on macOS, renders an effect pixel by pixel, and streams the frames over UDP to a [WLED](https://kno.wled.ge/) controller. A mobile-friendly web page lets you change the effect, palette and tuning live.
 
 ```
-Spotify ──▶ BlackHole ──▶ loudness ──▶ effect ──▶ UDP ──▶ WLED ──▶ LEDs
-                                         ▲
-                                  web control panel
+Spotify ──▶ BlackHole ─┐
+            microphone ┴▶ loudness ──▶ effect ──▶ UDP ──▶ WLED ──▶ LEDs
+                                       ▲
+                                web control panel
 ```
 
 ## Setup
@@ -13,7 +14,7 @@ Spotify ──▶ BlackHole ──▶ loudness ──▶ effect ──▶ UDP �
 You need:
 
 - macOS and Python 3.9+
-- [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole), set up in a Multi-Output Device alongside your speakers so audio plays *and* gets captured
+- For system audio, [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole), set up in a Multi-Output Device alongside your speakers so audio plays *and* gets captured
 - A WLED controller on your network with realtime UDP enabled (port 21324 by default)
 
 PyAudio needs PortAudio, which you can install with [Homebrew](https://brew.sh/):
@@ -44,9 +45,22 @@ python3 spotify_led_http.py
 
 Open the web address it prints on your phone or computer. The page has no password, so anyone on your network can use it.
 
+## Audio input
+
+Pick the input at the top of the web page. It lists every input macOS can see, including USB and wireless mics. If you connect one while the app is running, press **Look for new devices**. If an input disconnects, the lights go quiet and the app keeps trying to reconnect.
+
+For microphones, **Ignore background noise** sets how loud a sound must be to count. Raise it if the lights react to a quiet room; lower it if they miss quiet music.
+
+The app starts with BlackHole. To start with something else, set `AUDIO_INPUT` in `config_local.py` to all or part of the input's name:
+
+```python
+AUDIO_INPUT = "MacBook Air Microphone"
+```
+
 If something isn't working:
 
-- `python3 TestingScripts/list_audio_devices.py` lists audio devices; one should have `BlackHole` in its name.
+- `python3 TestingScripts/list_audio_devices.py` lists audio devices; system audio needs one with `BlackHole` in its name.
+- If a microphone is selected but the lights stay dark, check that your terminal app is allowed under System Settings → Privacy & Security → Microphone.
 - `python3 -m TestingScripts.segment_color_test` paints the cube's four lines red, green, blue and yellow.
 
 ## Effects
@@ -75,7 +89,7 @@ For `agents`, both palette options pick a random color per agent.
 | --- | --- |
 | [spotify_led_http.py](spotify_led_http.py) | Entry point: connects audio, effects, WLED and the web page |
 | [config.py](config.py) | Hardware constants |
-| [audio.py](audio.py) | Audio input (`AudioSource`) and loudness (`LevelMeter`) |
+| [audio.py](audio.py) | Audio input selection (`AudioInput`) and loudness (`LevelMeter`) |
 | [settings.py](settings.py) | Every web-adjustable setting, with its default and range |
 | [controller.py](controller.py) | Current settings and effect; renders each frame |
 | [led_effects/](led_effects/) | The effects and palettes |
@@ -85,8 +99,6 @@ For `agents`, both palette options pick a random color per agent.
 
 **To add an effect**, write the class in `led_effects/`, register it in `controller.py`, and add its mode and sliders to `settings.py`. The web page picks them up from there.
 
-**To add an audio input**, subclass `AudioSource` in `audio.py` and use it in `spotify_led_http.py`.
-
 Run the tests, which need no LEDs or audio device, with `python3 -m unittest`.
 
 ## Web API
@@ -94,6 +106,7 @@ Run the tests, which need no LEDs or audio device, with `python3 -m unittest`.
 - `GET /state`: current settings, plus the available options and slider ranges
 - `POST /state`: change any settings with a JSON object. Numbers are clamped to their range; unknown keys and invalid values are ignored.
 - `POST /randomize`: pick a random mode, color source, palette and color
+- `POST /rescan_audio`: look for newly connected audio inputs
 
 ## Palettes
 
