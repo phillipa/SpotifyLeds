@@ -81,7 +81,7 @@ For `agents`, both palette options pick a random color per agent.
 | [led_effects/](led_effects/) | The effects and palettes |
 | [wled.py](wled.py) | WLED realtime UDP output |
 | [web_ui.py](web_ui.py), [index.html](index.html) | Web server and control page |
-| [TestingScripts/](TestingScripts/) | Hardware and audio checks, plus early sACN prototypes |
+| [TestingScripts/](TestingScripts/) | Hardware and audio checks |
 
 **To add an effect**, write the class in `led_effects/`, register it in `controller.py`, and add its mode and sliders to `settings.py`. The web page picks them up from there.
 
