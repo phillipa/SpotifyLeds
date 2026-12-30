@@ -67,13 +67,13 @@ If something isn't working:
 
 | Mode | Behavior |
 | --- | --- |
-| `cube` | The floor stays lit and the four vertical edges rise with the audio. The top stays dark. |
+| `volume_meter` | The floor stays lit and the four vertical edges rise with the audio. The top stays dark. |
 | `embers` | Sparks start on the floor and drift up the walls and across the top. Louder audio makes more, faster sparks. |
 | `pulse` | Every LED flashes with the audio, then fades. |
 | `twinkle` | Random LEDs sparkle and fade. Louder audio lights more of them. |
 | `agents` | Moving pixels with fading tails. Audio drives their speed, and peaks can flip their direction. |
 
-`cube` and `embers` follow the cube's shape. The others treat the LEDs as one long strip, whose length you can set in the web page.
+`volume_meter` and `embers` follow the cube's shape. The others treat the LEDs as one long strip, whose length you can set in the web page.
 
 Each effect takes its colors from one of three sources:
 

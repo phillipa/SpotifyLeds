@@ -12,11 +12,11 @@ from dataclasses import asdict
 
 import settings
 from led_effects.common import PALETTES, palette_gradient
-from led_effects.cube import Cube, RisingEmbers
+from led_effects.cube import RisingEmbers, VolumeMeter
 from led_effects.linear import Agents, Pulse, Twinkle
 
 LINEAR_EFFECTS = {"pulse": Pulse, "twinkle": Twinkle, "agents": Agents}
-CUBE_EFFECTS = {"cube": Cube, "embers": RisingEmbers}
+CUBE_EFFECTS = {"volume_meter": VolumeMeter, "embers": RisingEmbers}
 
 # A peak is the level reaching PEAK_LEVEL. It must fall below PEAK_RESET before
 # the next one counts, so a single loud moment isn't counted many times.

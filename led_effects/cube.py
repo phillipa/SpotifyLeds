@@ -37,7 +37,7 @@ class CubeGeometry:
         return self.lines * self.leds_per_line
 
 
-class Cube(ColoredEffect):
+class VolumeMeter(ColoredEffect):
     """Bottom face always lit; four vertical columns rise together with audio.
 
     All four vertical columns reach the same height each frame, scaled by the

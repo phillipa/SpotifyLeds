@@ -9,8 +9,8 @@ from dataclasses import dataclass
 
 from led_effects.common import PALETTES
 
-# In UI order. "cube" and "embers" are laid out for the cube; the rest suit any strip.
-MODES = ["pulse", "twinkle", "agents", "cube", "embers"]
+# In UI order. "volume_meter" and "embers" are laid out for the cube; the rest suit any strip.
+MODES = ["pulse", "twinkle", "agents", "volume_meter", "embers"]
 COLOR_MODES = ["solid", "palette_linear", "palette_random"]
 MAX_LINEAR_LEDS = 10000
 
