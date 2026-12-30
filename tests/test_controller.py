@@ -5,6 +5,7 @@ from unittest import mock
 
 from controller import Controller
 from led_effects.cube import CubeGeometry
+from led_effects.linear import Agents
 from settings import CONTROLS, MODES
 
 GEOMETRY = CubeGeometry(lines=4, bottom_leds=2, vertical_leds=3, top_leds=1)
@@ -90,11 +91,41 @@ class ControllerTests(unittest.TestCase):
             self.assertNotIn("palette" if solid else "color", changed)
         self.assertEqual(seen, set(self.LOOK))
 
+    def test_switches_limit_what_peaks_change(self):
+        colors = {"color_mode", "palette", "color"}
+        for mode_on, colors_on, allowed in (
+                (True, False, {"mode"}), (False, True, colors),
+                (True, True, {"mode"} | colors), (False, False, set())):
+            with self.subTest(mode=mode_on, colors=colors_on):
+                self.controller.apply_patch({
+                    "peak_chance": 1, "peak_mode": mode_on, "peak_colors": colors_on})
+                seen = set()
+                for _ in range(200):
+                    before = self.look()
+                    self.controller.render(0)
+                    self.controller.render(255)
+                    after = self.look()
+                    seen |= {key for key in self.LOOK if before[key] != after[key]}
+                self.assertEqual(seen, allowed)
+
     def test_a_peak_starts_at_90_percent_and_counts_once(self):
         self.controller.apply_patch({"peak_chance": 1})
         self.assertEqual(self.count_changes([0, 229]), 0)
-        self.assertEqual(self.count_changes([230, 255, 200, 240, 255]), 1)
-        self.assertEqual(self.count_changes([170, 255]), 1)
+        self.assertEqual(self.count_changes([230, 255, 240, 255]), 1)
+        self.assertEqual(self.count_changes([229, 230]), 1)
+
+    def test_peaks_match_when_agents_flip(self):
+        self.controller.apply_patch({"peak_chance": 1})
+        agents = Agents(100, count=1, flip_threshold=0.9, flip_probability=1)
+        levels = random.Random(1).choices(range(180, 256), k=500)
+        flips = 0
+        for level in levels:
+            agents.agents[0][0] = 50.0  # stay clear of the ends
+            before = agents.agents[0][1]
+            agents([(255, 0, 0)] * 100, level)
+            flips += agents.agents[0][1] != before
+        self.assertGreater(flips, 50)
+        self.assertEqual(self.count_changes(levels), flips)
 
     def test_peak_chance_is_respected(self):
         self.assertEqual(self.count_changes([0, 255] * 200), 0)
