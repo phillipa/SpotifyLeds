@@ -17,7 +17,7 @@ class CleanPatchTests(unittest.TestCase):
             ("nope", 1), ("mode", "spectrum"), ("mode", []), ("palette", {}),
             ("agents_boundary", "sideways"), ("pulse_gamma", float("nan")),
             ("linear_leds", float("inf")), ("twinkle_fade", None),
-            ("color", [1, 2]), ("color", {}), ("color", [1, 2, float("nan")]),
+            ("peak_mode", "false"), ("color", [1, 2]), ("color", {}), ("color", [1, 2, float("nan")]),
         ]:
             with self.subTest(key=key, value=value):
                 self.assertEqual(clean_patch({key: value}), {})

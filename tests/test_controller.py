@@ -91,6 +91,23 @@ class ControllerTests(unittest.TestCase):
             self.assertNotIn("palette" if solid else "color", changed)
         self.assertEqual(seen, set(self.LOOK))
 
+    def test_switches_limit_what_peaks_change(self):
+        colors = {"color_mode", "palette", "color"}
+        for mode_on, colors_on, allowed in (
+                (True, False, {"mode"}), (False, True, colors),
+                (True, True, {"mode"} | colors), (False, False, set())):
+            with self.subTest(mode=mode_on, colors=colors_on):
+                self.controller.apply_patch({
+                    "peak_chance": 1, "peak_mode": mode_on, "peak_colors": colors_on})
+                seen = set()
+                for _ in range(200):
+                    before = self.look()
+                    self.controller.render(0)
+                    self.controller.render(255)
+                    after = self.look()
+                    seen |= {key for key in self.LOOK if before[key] != after[key]}
+                self.assertEqual(seen, allowed)
+
     def test_a_peak_starts_at_90_percent_and_counts_once(self):
         self.controller.apply_patch({"peak_chance": 1})
         self.assertEqual(self.count_changes([0, 229]), 0)

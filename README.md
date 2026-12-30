@@ -85,7 +85,7 @@ For `agents`, both palette options pick a random color per agent.
 
 ## Automatic changes
 
-- **On loud peaks:** each time the audio reaches 90% of its recent peak, there's a chance that one thing changes: the effect, the color source, the palette or the solid color. The default chance is 10%.
+- **On loud peaks:** each time the audio reaches 90% of its recent peak, there's a chance that one thing changes: the effect, the color source, the palette or the solid color. The default chance is 10%. The **Mode** and **Colors** switches choose what peaks are allowed to change.
 - **On a timer:** randomizes all of those at once, at the interval you choose. Off by default.
 
 Set either slider to 0 to turn it off.

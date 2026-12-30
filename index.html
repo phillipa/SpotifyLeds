@@ -126,6 +126,39 @@ input[type=number] {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.grow { flex: 1; font-size: 0.95rem; }
+.row .toggle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0 0.5rem 0.5rem;
+  cursor: pointer;
+}
+input[type=checkbox] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: 13px;
+  background: #2a2a30;
+  position: relative;
+  cursor: pointer;
+}
+input[type=checkbox]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #eaeaea;
+  transition: transform 0.15s;
+}
+input[type=checkbox]:checked { background: #4dd2a0; }
+input[type=checkbox]:checked::before { transform: translateX(18px); }
 .color-row {
   display: flex;
   align-items: center;
@@ -195,6 +228,11 @@ input[type=number] {
   <label for="peak_chance">Chance of a change on loud peaks (0 = off)</label>
   <input type="range" id="peak_chance" min="0" max="1" step="0.01">
   <span class="val" data-for="peak_chance"></span>
+</div>
+<div class="row">
+  <span class="grow">On peaks, change</span>
+  <label class="toggle"><input type="checkbox" id="peak_mode">Mode</label>
+  <label class="toggle"><input type="checkbox" id="peak_colors">Colors</label>
 </div>
 <button class="btn" id="randomize_now">Randomize now</button>
 
@@ -338,6 +376,10 @@ function applyLook() {
 }
 
 function applyInputs() {
+  document.querySelectorAll("input[type=checkbox]").forEach(inp => {
+    inp.checked = state[inp.id];
+  });
+
   // Sliders — only update value display + position if not actively focused
   document.querySelectorAll("input[type=range]").forEach(inp => {
     if (state[inp.id] !== undefined && document.activeElement !== inp) {
@@ -397,6 +439,11 @@ function listenToSlider(inp) {
   });
 }
 document.querySelectorAll("input[type=range]").forEach(listenToSlider);
+
+// On/off switches
+document.querySelectorAll("input[type=checkbox]").forEach(inp => {
+  inp.addEventListener("change", () => send({ [inp.id]: inp.checked }));
+});
 
 // Number inputs (commit on change/blur)
 document.querySelectorAll("input[type=number]").forEach(inp => {
