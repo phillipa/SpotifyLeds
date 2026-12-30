@@ -147,12 +147,23 @@ input[type=number] {
   -webkit-tap-highlight-color: transparent;
 }
 .btn:active { background: #383840; }
+.error { color: #ffb86b; font-size: 0.9rem; margin-top: 0.5rem; }
 .hidden { display: none; }
 </style>
 </head>
 <body>
 
 <h1>LED Control</h1>
+
+<h2>Audio input</h2>
+<select id="audio_input" aria-label="Audio input"></select>
+<div id="audio_error" class="error hidden" role="status"></div>
+<div class="row hidden" id="mic_cutoff_row" style="margin-top: 0.6rem">
+  <label for="mic_cutoff">Ignore background noise</label>
+  <input type="range" id="mic_cutoff" min="0" max="0.1" step="0.002">
+  <span class="val" data-for="mic_cutoff"></span>
+</div>
+<button class="btn" id="rescan_audio">Look for new devices</button>
 
 <h2>Linear strip</h2>
 <div class="row">
@@ -256,7 +267,29 @@ function buildControls(controls) {
   });
 }
 
+function applyAudio() {
+  const sel = document.getElementById("audio_input");
+  const names = state.audio_inputs.slice();
+  // Keep showing the chosen device even while it's disconnected
+  if (!names.includes(state.audio_input)) names.unshift(state.audio_input);
+  const shown = Array.from(sel.options, o => o.value);
+  if (JSON.stringify(shown) !== JSON.stringify(names)) {
+    sel.replaceChildren(...names.map(n => {
+      const label = n.includes("BlackHole") ? `System audio (${n})` : n;
+      return new Option(label, n);
+    }));
+  }
+  sel.value = state.audio_input;
+
+  const err = document.getElementById("audio_error");
+  err.textContent = state.audio_error || "";
+  err.classList.toggle("hidden", !state.audio_error);
+  document.getElementById("mic_cutoff_row").classList.toggle("hidden", !state.mic_cutoff_applies);
+}
+
 function applyState() {
+  applyAudio();
+
   // Build segmented controls once based on enums returned by /state
   if (state.modes && document.querySelectorAll("#mode button").length === 0)
     buildSeg("mode", state.modes);
@@ -365,6 +398,30 @@ document.querySelectorAll("input[type=number]").forEach(inp => {
 document.getElementById("palette").addEventListener("change", e => {
   send({ palette: e.target.value });
 });
+
+// Audio input
+document.getElementById("audio_input").addEventListener("change", e => {
+  send({ audio_input: e.target.value });
+});
+document.getElementById("rescan_audio").addEventListener("click", () => {
+  fetch("/rescan_audio", { method: "POST" }).catch(console.error);
+});
+
+// Devices come and go, so keep that part of the page current. Leave the rest
+// alone so a slider being dragged doesn't jump.
+setInterval(async () => {
+  if (posting || document.hidden) return;
+  try {
+    const latest = await (await fetch("/state")).json();
+    if (posting) return;
+    ["audio_input", "audio_inputs", "audio_error", "mic_cutoff_applies"].forEach(k => {
+      state[k] = latest[k];
+    });
+    applyAudio();
+  } catch (e) {
+    console.error(e);
+  }
+}, 2000);
 
 // Color picker
 document.getElementById("color").addEventListener("change", e => {

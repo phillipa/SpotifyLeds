@@ -13,6 +13,9 @@ WLED_PORT = 21324           # WLED realtime UDP (DNRGB)
 COLOR_ORDER = "RGB"         # try "GRB" if colors look swapped
 HTTP_PORT = 8080
 
+# Input to start with: all or part of its name. Change it live in the web UI.
+AUDIO_INPUT = "BlackHole"
+
 # Each of the cube's lines is routed bottom -> vertical -> top.
 CUBE = CubeGeometry(lines=4, bottom_leds=91, vertical_leds=91, top_leds=91)
 
