@@ -18,10 +18,23 @@ from led_effects.linear import Agents, Pulse, Twinkle
 LINEAR_EFFECTS = {"pulse": Pulse, "twinkle": Twinkle, "agents": Agents}
 CUBE_EFFECTS = {"cube": Cube, "embers": RisingEmbers}
 
+# A peak is the level reaching PEAK_LEVEL. It must fall below PEAK_RESET before
+# the next one counts, so a single loud moment isn't counted many times.
+PEAK_LEVEL = 0.9 * 255
+PEAK_RESET = 0.7 * 255
+
+# These effects treat both palette color modes the same way.
+SAME_PALETTE_MODES = {"agents", "embers"}
+
 # Changing one of these needs a fresh effect. Everything else is tuned live, so
 # sparkles, agent positions and so on carry over.
 REBUILD_KEYS = {"mode", "color_mode", "linear_leds"} | {
     key for key, control in settings.CONTROLS.items() if control.rebuild}
+
+
+def _random_color():
+    """A random fully saturated color."""
+    return [int(c * 255) for c in colorsys.hsv_to_rgb(random.random(), 1.0, 1.0)]
 
 
 class Controller:
@@ -32,6 +45,7 @@ class Controller:
         self._lock = threading.Lock()
         self._settings = settings.defaults(linear_leds=geometry.num_leds)
         self._last_switch = time.monotonic()
+        self._in_peak = False
         self._rebuild()
 
     # ------------------------------------------------------------- web API
@@ -59,6 +73,7 @@ class Controller:
         """Return the next frame, one (r, g, b) per LED, for a 0-255 audio level."""
         with self._lock:
             self._auto_rotate()
+            self._change_on_peak(brightness)
             shift = int(self._offset) % len(self._palette)
             self._offset += self._palette_shift
             return self._effect(self._palette[shift:] + self._palette[:shift], brightness)
@@ -107,13 +122,39 @@ class Controller:
                 setattr(self._effect, control.param, self._settings[key])
 
     def _randomize(self):
-        rgb = colorsys.hsv_to_rgb(random.random(), 1.0, 1.0)
         self._settings.update(
             mode=random.choice(settings.MODES),
             color_mode=random.choice(settings.COLOR_MODES),
             palette=random.choice(list(PALETTES)),
-            color=[int(c * 255) for c in rgb])
+            color=_random_color())
         self._rebuild()
+
+    def _change_on_peak(self, brightness):
+        """When the audio peaks, maybe change one visible thing."""
+        if brightness < PEAK_RESET:
+            self._in_peak = False
+        elif brightness >= PEAK_LEVEL and not self._in_peak:
+            self._in_peak = True
+            if random.random() < self._settings["peak_chance"]:
+                self._change_one()
+
+    def _change_one(self):
+        s = self._settings
+        solid = s["color_mode"] == "solid"
+        color_modes = settings.COLOR_MODES
+        if not solid and s["mode"] in SAME_PALETTE_MODES:
+            color_modes = ["solid"]
+        options = {"mode": settings.MODES, "color_mode": color_modes}
+        # Only one of these is visible at a time.
+        if solid:
+            options["color"] = [_random_color()]
+        else:
+            options["palette"] = list(PALETTES)
+
+        key = random.choice(list(options))
+        s[key] = random.choice([v for v in options[key] if v != s[key]] or [s[key]])
+        self._apply({key})
+        print(f"Peak: {key} -> {s[key]}")
 
     def _auto_rotate(self):
         interval = self._settings["randomize_interval"]
