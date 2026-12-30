@@ -30,7 +30,7 @@ class ControllerTests(unittest.TestCase):
     def test_linear_led_count_only_affects_linear_modes(self):
         self.controller.apply_patch({"mode": "pulse", "linear_leds": 7})
         self.assertEqual(len(self.controller.render(255)), 7)
-        self.controller.apply_patch({"mode": "cube"})
+        self.controller.apply_patch({"mode": "volume_meter"})
         self.assertEqual(len(self.controller.render(255)), GEOMETRY.num_leds)
 
     def test_sliders_tune_the_running_effect(self):
@@ -46,8 +46,8 @@ class ControllerTests(unittest.TestCase):
                 self.assertEqual(getattr(after, control.param), control.min)
                 self.assertEqual(after is before, not control.rebuild)
 
-    def test_palette_change_reaches_the_cube(self):
-        self.controller.apply_patch({"mode": "cube", "palette": "fire"})
+    def test_palette_change_reaches_the_volume_meter(self):
+        self.controller.apply_patch({"mode": "volume_meter", "palette": "fire"})
         self.controller.render(255)
         self.controller.apply_patch({"palette": "ocean"})  # ocean has no red-only colors
         frame = self.controller.render(255)

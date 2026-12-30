@@ -1,6 +1,6 @@
 import unittest
 
-from led_effects.cube import Cube, CubeGeometry
+from led_effects.cube import CubeGeometry, VolumeMeter
 from led_effects.linear import Agents, Pulse, Twinkle
 
 BLACK = (0, 0, 0)
@@ -17,7 +17,7 @@ class RecolorTests(unittest.TestCase):
     """Palette/color changes must reach effects that hold on to their colors."""
 
     def test_random_palette_colors_are_stable_until_recolored(self):
-        for cls, size in ((Pulse, 1092), (Cube, GEOMETRY)):
+        for cls, size in ((Pulse, 1092), (VolumeMeter, GEOMETRY)):
             with self.subTest(cls.__name__):
                 effect = cls(size, color_mode="palette_random")
                 self.assertEqual(lit_colors(effect(RED, 255)), {RED[0]})
@@ -36,9 +36,9 @@ class RecolorTests(unittest.TestCase):
         self.assertEqual({a[2] for a in effect.agents}, {BLUE[0]})
 
 
-class CubeTests(unittest.TestCase):
+class VolumeMeterTests(unittest.TestCase):
     def test_floor_stays_lit_walls_follow_level_ceiling_dark(self):
-        effect = Cube(GEOMETRY, color_mode="palette_linear")
+        effect = VolumeMeter(GEOMETRY, color_mode="palette_linear")
         for level, wall in ((0, 0), (255, 91)):
             line = effect(RED, level)[273:546]
             lit = [px != BLACK for px in line]
