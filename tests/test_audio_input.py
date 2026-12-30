@@ -75,9 +75,19 @@ class AudioInputTests(unittest.TestCase):
         self.assertTrue(self.input.get_state()["mic_cutoff_applies"])
 
     def test_cutoff_applies_to_mics_but_not_system_audio(self):
-        FakePyAudio.loudness = 0.005
+        FakePyAudio.loudness = 0.001
         self.assertEqual(self.input.read_brightness(), 255)
         self.input.apply_patch({"audio_input": "Desk Mic"})
+        self.assertEqual(self.input.read_brightness(), 0)
+
+    def test_default_cutoff_hears_music_at_normal_volume(self):
+        self.input.read_brightness()
+        self.input.apply_patch({"audio_input": "Desk Mic"})
+        FakePyAudio.loudness = 0.0078   # a loud moment, as measured on a real mic
+        self.assertEqual(self.input.read_brightness(), 255)
+        FakePyAudio.loudness = 0.004    # typical music
+        self.assertGreater(self.input.read_brightness(), 80)
+        FakePyAudio.loudness = 0.0006   # quiet room
         self.assertEqual(self.input.read_brightness(), 0)
 
     def test_unplugged_mic_goes_dark_then_recovers(self):
