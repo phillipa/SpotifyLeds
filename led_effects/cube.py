@@ -36,7 +36,7 @@ class Cube(_ColoredEffect):
         self.vertical_leds = vertical_leds
         self.top_leds = top_leds
 
-    def __call__(self, pixels, brightness, bands=None):
+    def __call__(self, pixels, brightness):
         colors = self._resolve_colors(pixels)
         v_lit = int(round((brightness / 255.0) * self.vertical_leds))
         out = [(0, 0, 0)] * self.num_leds
@@ -91,7 +91,7 @@ class RisingEmbers(_ColoredEffect):
             return self.color
         return random.choice(pixels)
 
-    def __call__(self, pixels, brightness, bands=None):
+    def __call__(self, pixels, brightness):
         # Fade the framebuffer so moving embers leave trails.
         self.state = [
             (int(r * self.fade), int(g * self.fade), int(b * self.fade))
@@ -119,54 +119,3 @@ class RisingEmbers(_ColoredEffect):
         self.embers = alive
 
         return list(self.state)
-
-
-class Spectrum(_ColoredEffect):
-    """A frequency spectrum wrapped onto the cube's height axis.
-
-    Bass lights the floor, mids climb the walls, and treble lights the ceiling:
-    each LED's height picks a frequency band, and that band's energy sets the
-    LED's brightness. `bands` is a list of per-band energies in [0, 1] (low to
-    high frequency) supplied by the audio loop; with no bands the cube is dark.
-
-    gamma — perceptual curve; >1 darkens quiet bands so peaks stand out.
-    """
-    def __init__(self, num_leds, color_mode="palette_linear", color=(255, 255, 255),
-                 lines=4, leds_per_line=273,
-                 bottom_leds=91, vertical_leds=91, top_leds=91, gamma=1.5):
-        super().__init__(num_leds, color_mode, color)
-        self.lines = lines
-        self.leds_per_line = leds_per_line
-        self.bottom_leds = bottom_leds
-        self.vertical_leds = vertical_leds
-        self.top_leds = top_leds
-        self.gamma = gamma
-        self._height = self._compute_heights()
-
-    def _compute_heights(self):
-        """Per-LED height in [0, 1]: 0 on the floor, ramping up the wall, 1 on top."""
-        h = [0.0] * self.num_leds
-        for line in range(self.lines):
-            base = line * self.leds_per_line
-            v_start = base + self.bottom_leds
-            t_start = v_start + self.vertical_leds
-            for j in range(self.vertical_leds):
-                h[v_start + j] = (j + 0.5) / self.vertical_leds
-            for j in range(self.top_leds):
-                h[t_start + j] = 1.0
-        return h
-
-    def __call__(self, pixels, brightness, bands=None):
-        out = [(0, 0, 0)] * self.num_leds
-        if not bands:
-            return out
-        colors = self._resolve_colors(pixels)
-        last = len(bands) - 1
-        for i in range(self.num_leds):
-            energy = bands[int(self._height[i] * last)]
-            if energy <= 0:
-                continue
-            scale = energy ** self.gamma
-            r, g, b = colors[i]
-            out[i] = (int(r * scale), int(g * scale), int(b * scale))
-        return out

@@ -9,7 +9,7 @@ import os
 
 from led_effects import palette_gradient, dnrgb_packets, PALETTES
 from led_effects.linear import Pulse, Twinkle, Agents
-from led_effects.cube import Cube, RisingEmbers, Spectrum
+from led_effects.cube import Cube, RisingEmbers
 from web_ui import serve
 
 # Hardware / runtime constants — not editable from the UI
@@ -38,24 +38,18 @@ PALETTE_SHIFT = 0.5     # LEDs to scroll the palette per frame
 PALETTE_LOOP = True     # blend the last LED back to the first so scrolling is seamless
 PEAK_DECAY = 0.999      # auto-gain decay rate
 
-# Audio capture / FFT. The realtime spectrum (for the Spectrum effect) is
-# computed once per frame and handed to the effect as per-band energies.
 SAMPLE_RATE = 44100
 FRAMES_PER_BUFFER = 1024
-AUDIO_BANDS = 32        # frequency bands mapped onto the cube's height axis
-BAND_FMIN = 40          # Hz, lowest band edge
-BAND_FMAX = 16000       # Hz, highest band edge
-BAND_DECAY = 0.999      # spectrum auto-gain decay rate
 
 # Cube-geometry effects size themselves to the physical cube, not linear_leds.
-CUBE_MODES = ("cube", "embers", "spectrum")
+CUBE_MODES = ("cube", "embers")
 
 INDEX_HTML_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 
-# Available effects, listed flat in the UI. Cube/embers/spectrum are designed
+# Available effects, listed flat in the UI. Cube/embers are designed
 # for the cube geometry, the rest for a generic linear strip, but all are
 # selectable.
-MODES = ["pulse", "twinkle", "agents", "cube", "embers", "spectrum"]
+MODES = ["pulse", "twinkle", "agents", "cube", "embers"]
 VALID_COLOR_MODES = ["solid", "palette_linear", "palette_random"]
 VALID_BOUNDARIES = ["wrap", "bounce"]
 
@@ -89,8 +83,6 @@ settings = {
     "embers_spawn": 0.6,
     "embers_base_speed": 0.5,
     "embers_audio_speed": 3.0,
-
-    "spectrum_gamma": 1.5,
 }
 
 settings_lock = threading.Lock()
@@ -156,12 +148,6 @@ def build_effect():
                             fade=s["embers_fade"], spawn_rate=s["embers_spawn"],
                             base_speed=s["embers_base_speed"],
                             audio_speed=s["embers_audio_speed"])
-    if mode == "spectrum":
-        return Spectrum(n, color_mode=cm, color=color,
-                        lines=CUBE_LINES, leds_per_line=CUBE_LINE_LEDS,
-                        bottom_leds=CUBE_BOTTOM_LEDS,
-                        vertical_leds=CUBE_VERTICAL_LEDS,
-                        top_leds=CUBE_TOP_LEDS, gamma=s["spectrum_gamma"])
     raise ValueError(f"Unknown mode: {mode}")
 
 
@@ -214,8 +200,6 @@ def apply_settings(changed_keys):
         if "embers_spawn" in changed_keys:       effect_fn.spawn_rate = s["embers_spawn"]
         if "embers_base_speed" in changed_keys:  effect_fn.base_speed = s["embers_base_speed"]
         if "embers_audio_speed" in changed_keys: effect_fn.audio_speed = s["embers_audio_speed"]
-    elif m == "spectrum":
-        if "spectrum_gamma" in changed_keys: effect_fn.gamma = s["spectrum_gamma"]
 
 
 def random_pick():
@@ -278,13 +262,6 @@ def find_blackhole():
     return None, -1
 
 
-def band_bin_edges():
-    """rfft bin-index edges for AUDIO_BANDS log-spaced bands (length BANDS+1)."""
-    edges = np.logspace(np.log10(BAND_FMIN), np.log10(BAND_FMAX), AUDIO_BANDS + 1)
-    bins = (edges * FRAMES_PER_BUFFER / SAMPLE_RATE).astype(int)
-    return np.clip(bins, 1, FRAMES_PER_BUFFER // 2)
-
-
 def audio_loop():
     global last_switch
 
@@ -298,12 +275,8 @@ def audio_loop():
                     input_device_index=idx, frames_per_buffer=FRAMES_PER_BUFFER)
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
-    window = np.hanning(FRAMES_PER_BUFFER)
-    band_edges = band_bin_edges()
-
     shift_offset = 0.0
     peak_rms = 1e-6
-    peak_spec = 1e-6
     last_switch = time.time()
 
     try:
@@ -312,25 +285,10 @@ def audio_loop():
 
             if len(data) == 0:
                 brightness = 0
-                bands = [0.0] * AUDIO_BANDS
             else:
                 rms = float(np.sqrt(np.mean(data**2)))
                 peak_rms = max(rms, peak_rms * PEAK_DECAY)
                 brightness = int(np.clip(rms / peak_rms * 255, 0, 255))
-
-                # Per-band spectrum (mono mix) for the Spectrum effect, auto-gained
-                # against a decaying peak so it stays responsive across volumes.
-                mono = data.reshape(-1, 2).mean(axis=1)[:FRAMES_PER_BUFFER]
-                if mono.size == FRAMES_PER_BUFFER:
-                    mag = np.abs(np.fft.rfft(mono * window))
-                    energy = np.array([
-                        mag[band_edges[b]:max(band_edges[b] + 1, band_edges[b + 1])].mean()
-                        for b in range(AUDIO_BANDS)
-                    ])
-                    peak_spec = max(float(energy.max()), peak_spec * BAND_DECAY)
-                    bands = np.clip(energy / peak_spec, 0.0, 1.0).tolist()
-                else:
-                    bands = [0.0] * AUDIO_BANDS
 
             with settings_lock:
                 interval = settings["randomize_interval"]
@@ -348,7 +306,7 @@ def audio_loop():
                 if effect_fn is None:
                     pixels = [(0, 0, 0)] * n
                 else:
-                    pixels = effect_fn(rotated, brightness, bands)
+                    pixels = effect_fn(rotated, brightness)
 
             for packet in dnrgb_packets(pixels, COLOR_ORDER):
                 sock.sendto(packet, (WLED_IP, WLED_PORT))
