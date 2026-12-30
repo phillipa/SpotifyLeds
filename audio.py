@@ -17,8 +17,10 @@ READ_TIMEOUT = 2.0              # seconds without audio before a device counts a
 RETRY_SECONDS = 3.0             # how often to retry a missing device
 
 SYSTEM_AUDIO = "BlackHole"      # driver that carries the computer's own sound
-DEFAULT_MIC_CUTOFF = 0.01
-MAX_MIC_CUTOFF = 0.1
+# Measured on a MacBook mic: a quiet room is about 0.0006, and music at normal
+# volume about 0.004.
+DEFAULT_MIC_CUTOFF = 0.0015
+MAX_MIC_CUTOFF = 0.02
 
 
 class AudioError(Exception):
