@@ -1,45 +1,40 @@
 # SpotifyLeds
 
-Audio-reactive LED controller. Captures system audio (e.g. Spotify) on macOS via [BlackHole](https://github.com/ExistentialAudio/BlackHole), runs it through one of four effects, and streams pixels over UDP to a [WLED](https://kno.wled.ge/)-flashed strip. A mobile-friendly web UI lets you change mode, palette, and per-effect parameters in real time.
+Audio-reactive lighting for an LED cube. It captures system audio (e.g. Spotify) on macOS, renders an effect pixel by pixel, and streams the frames over UDP to a [WLED](https://kno.wled.ge/) controller. A mobile-friendly web page lets you change the effect, palette and tuning live.
 
 ```
-Spotify ──▶ BlackHole ──▶ PyAudio ──▶ effect ──▶ UDP ──▶ WLED strip
+Spotify ──▶ BlackHole ──▶ loudness ──▶ effect ──▶ UDP ──▶ WLED ──▶ LEDs
                                          ▲
-                                  HTTP control panel
-                                  (phone or browser)
+                                  web control panel
 ```
 
-## Prerequisites
+## Setup
 
-- Python 3.9+
-- [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole) installed and set up as a Multi-Output Device alongside your speakers, so audio plays *and* gets captured
-- A WLED-flashed ESP32/ESP8266 LED controller reachable on your LAN, with **UDP Realtime** enabled (DRGB/WARLS on port 19446 by default)
-- Python deps: `pyaudio`, `numpy`
+You need:
+
+- macOS and Python 3.9+
+- [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole), set up in a Multi-Output Device alongside your speakers so audio plays *and* gets captured
+- A WLED controller on your network with realtime UDP enabled (port 21324 by default)
+
+PyAudio needs PortAudio, which you can install with [Homebrew](https://brew.sh/):
 
 ```bash
-pip install pyaudio numpy
+brew install portaudio
+pip install -r requirements.txt
 ```
 
-## Configuration
-
-Hardware constants live at the top of [spotify_led_http.py](spotify_led_http.py). Edit these to match your setup:
+Then create `config_local.py` with your controller's address. Git ignores this file.
 
 ```python
-WLED_IP = "192.168.0.194"   # your WLED controller's IP (or mDNS name)
-WLED_PORT = 21324           # WLED realtime UDP port (DNRGB)
-HTTP_PORT = 8080            # web UI port
-NUM_LEDS = 1092             # total LEDs on the strip
-SHAPE = "cube"              # "linear" | "cube" | "column" — picks the available effects
-COLOR_ORDER = "RGB"         # try "GRB" if colors look swapped
+WLED_HOST = "wled-abc123.local"   # a name keeps working if the IP changes
 ```
 
-`SHAPE` is the default hardware label; the web UI also exposes a Shape selector so it can be switched at runtime. Modes are grouped under their designed-for shape in the UI, but **every mode is always selectable** regardless of which shape is set — useful for experimenting with how, say, the cube effect looks on the column.
+It can override anything in [config.py](config.py), such as `COLOR_ORDER` if colors look swapped, or the cube's dimensions:
 
-- `linear` — Pulse, Twinkle, Agents (geometry-agnostic)
-- `cube` — Cube, Radiate (4-line cube layout; see `CUBE_*` constants for per-face LED counts)
-- `column` — placeholder, no effects yet
-
-Audio device selection is automatic — the script searches for any input device with `BlackHole` in its name. Use [TestingScripts/list_audio_devices.py](TestingScripts/list_audio_devices.py) to see what's available if it can't find one.
+```python
+from led_effects.cube import CubeGeometry
+CUBE = CubeGeometry(lines=4, bottom_leds=91, vertical_leds=91, top_leds=91)
+```
 
 ## Running
 
@@ -47,46 +42,62 @@ Audio device selection is automatic — the script searches for any input device
 python3 spotify_led_http.py
 ```
 
-It prints the web UI URL on startup, e.g. `http://yourmac.local:8080/`. Open it on your phone to control the strip live.
+Open the web address it prints on your phone or computer. The page has no password, so anyone on your network can use it.
 
-## File layout
+If something isn't working:
 
-| File | Purpose |
-| --- | --- |
-| [spotify_led_http.py](spotify_led_http.py) | Entry point. Audio capture loop, settings store, HTTP wiring, shape/mode dispatch. |
-| [led_effects/](led_effects/) | Effect package: `common` (palettes, base class, WLED packet builder), `linear` (Pulse/Twinkle/Agents), `cube` (Cube/Radiate), `column` (placeholder). |
-| [web_ui.py](web_ui.py) | `http.server`-based JSON API. State management is injected via callables. |
-| [index.html](index.html) | Mobile-first control panel (vanilla JS, no build step). |
-| [TestingScripts/](TestingScripts/) | Standalone helpers: audio device enumeration, a sACN/DMX smoke test, and an earlier prototype. |
-
-## Web UI
-
-- `GET /` — control panel (served from [index.html](index.html))
-- `GET /state` — current settings as JSON, plus enum metadata (palette/mode/boundary lists)
-- `POST /state` — JSON patch of any subset of settings; unknown keys and out-of-range values are dropped
-- `POST /randomize` — re-rolls mode, color mode, palette, and color
-
-The audio loop and HTTP handler share `settings` under a lock; structural changes (`mode`, `color_mode`, `agents_count`) rebuild the effect, while tunables update live without resetting effect state.
+- `python3 TestingScripts/list_audio_devices.py` lists audio devices; one should have `BlackHole` in its name.
+- `python3 -m TestingScripts.segment_color_test` paints the cube's four lines red, green, blue and yellow.
 
 ## Effects
 
 | Mode | Behavior |
 | --- | --- |
-| `pulse` | Every LED flashes at its assigned color, scaled by an audio envelope with attack/release/gamma. |
-| `twinkle` | Random LEDs sparkle on and fade out. Density scales with audio. |
-| `agents` | Moving pixels with fading tails; speed reacts to audio, optional rising-edge direction flips on peaks. |
-| `cube` | Cube layout: bottom face always lit; the four vertical columns rise together to a height tracking audio. Top face dark. |
-| `radiate` | Cube layout: fills from each line's vertical-to-top corner — down the vertical and outward along the top — both at the same fractional level. Bottom face dark. |
+| `cube` | The floor stays lit and the four vertical edges rise with the audio. The top stays dark. |
+| `embers` | Sparks start on the floor and drift up the walls and across the top. Louder audio makes more, faster sparks. |
+| `pulse` | Every LED flashes with the audio, then fades. |
+| `twinkle` | Random LEDs sparkle and fade. Louder audio lights more of them. |
+| `agents` | Moving pixels with fading tails. Audio drives their speed, and peaks can flip their direction. |
 
-Color modes apply to all effects:
+`cube` and `embers` follow the cube's shape. The others treat the LEDs as one long strip, whose length you can set in the web page.
 
-- `solid` — every LED uses one chosen color
-- `palette_linear` — LED *i* uses the *i*-th color of the palette (rotates over time)
-- `palette_random` — each LED picks a random palette color, fixed across frames
+Each effect takes its colors from one of three sources:
 
-### Palettes
+- `solid`: one chosen color
+- `palette_linear`: the palette spread along the strip, slowly scrolling
+- `palette_random`: random colors from the palette
 
-All palettes are defined in [led_effects.py](led_effects.py:9-32) as ordered RGB stops; `palette_gradient` linearly interpolates them across the strip.
+For `agents`, both palette options pick a random color per agent.
+
+## Code layout
+
+| File | Purpose |
+| --- | --- |
+| [spotify_led_http.py](spotify_led_http.py) | Entry point: connects audio, effects, WLED and the web page |
+| [config.py](config.py) | Hardware constants |
+| [audio.py](audio.py) | Audio input (`AudioSource`) and loudness (`LevelMeter`) |
+| [settings.py](settings.py) | Every web-adjustable setting, with its default and range |
+| [controller.py](controller.py) | Current settings and effect; renders each frame |
+| [led_effects/](led_effects/) | The effects and palettes |
+| [wled.py](wled.py) | WLED realtime UDP output |
+| [web_ui.py](web_ui.py), [index.html](index.html) | Web server and control page |
+| [TestingScripts/](TestingScripts/) | Hardware and audio checks |
+
+**To add an effect**, write the class in `led_effects/`, register it in `controller.py`, and add its mode and sliders to `settings.py`. The web page picks them up from there.
+
+**To add an audio input**, subclass `AudioSource` in `audio.py` and use it in `spotify_led_http.py`.
+
+Run the tests, which need no LEDs or audio device, with `python3 -m unittest`.
+
+## Web API
+
+- `GET /state`: current settings, plus the available options and slider ranges
+- `POST /state`: change any settings with a JSON object. Numbers are clamped to their range; unknown keys and invalid values are ignored.
+- `POST /randomize`: pick a random mode, color source, palette and color
+
+## Palettes
+
+Defined in [led_effects/common.py](led_effects/common.py).
 
 | Name | Vibe | Stops (hex) |
 | --- | --- | --- |
@@ -109,3 +120,7 @@ All palettes are defined in [led_effects.py](led_effects.py:9-32) as ordered RGB
 | `candy` | Bright pink, teal, gold, purple | `#FF3CA0` `#28C8B4` `#FFB428` `#A03CF0` `#FF64C8` |
 | `berry` | Deep aubergine through hot pink and magenta | `#140014` `#780042` `#DC0064` `#FF50A0` `#8C0050` |
 | `citrus` | Yellow, orange, lime — all bright | `#FFF03C` `#FFA000` `#B4DC00` `#FFC828` |
+
+## License
+
+[MIT](LICENSE)

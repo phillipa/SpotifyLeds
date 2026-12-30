@@ -1,4 +1,4 @@
-"""Shared LED-effect infrastructure: palettes, base class, wire-format helpers.
+"""Shared LED-effect infrastructure: palettes and base classes.
 
 Each effect produces a list of (r, g, b) tuples of length num_leds. Byte
 ordering for the strip is applied later at render time, not here.
@@ -30,11 +30,6 @@ PALETTES = {
     "berry":     [(20, 0, 20), (120, 0, 60), (220, 0, 100), (255, 80, 160), (140, 0, 80)],
     "citrus":    [(255, 240, 60), (255, 160, 0), (180, 220, 0), (255, 200, 40)],
 }
-
-
-def solid(color, num_leds):
-    """All LEDs the same color."""
-    return [tuple(color)] * num_leds
 
 
 def palette_gradient(stops, num_leds, loop=False):
@@ -77,7 +72,21 @@ def palette_gradient(stops, num_leds, loop=False):
     return out
 
 
-class _ColoredEffect:
+class Effect:
+    """Base for all effects: call with (pixels, brightness 0-255) to get a frame.
+
+    `pixels` is the current palette spread over the strip, one color per LED.
+    """
+    def __init__(self, num_leds, color_mode="palette_linear", color=(255, 255, 255)):
+        self.num_leds = num_leds
+        self.color_mode = color_mode
+        self.color = tuple(color)
+
+    def recolor(self):
+        """Drop any remembered colors, because the palette or color changed."""
+
+
+class ColoredEffect(Effect):
     """Base for effects that produce one stable color per LED each frame.
 
     color_mode:
@@ -85,12 +94,14 @@ class _ColoredEffect:
       - "palette_linear": LED i uses pixels[i] (rotates with the palette)
       - "palette_random": LED i uses a random palette color, snapshotted on
                           first call so the assignment stays stable across frames
-                          (otherwise it would flicker every frame).
+                          (otherwise it would flicker every frame). recolor()
+                          takes a new snapshot.
     """
     def __init__(self, num_leds, color_mode="palette_linear", color=(255, 255, 255)):
-        self.num_leds = num_leds
-        self.color_mode = color_mode
-        self.color = tuple(color)
+        super().__init__(num_leds, color_mode, color)
+        self._random_colors = None
+
+    def recolor(self):
         self._random_colors = None
 
     def _resolve_colors(self, pixels):
@@ -101,33 +112,3 @@ class _ColoredEffect:
         if self._random_colors is None:
             self._random_colors = [random.choice(pixels) for _ in range(self.num_leds)]
         return self._random_colors
-
-
-_COLOR_ORDERS = {"RGB": (0, 1, 2), "GRB": (1, 0, 2), "BRG": (2, 0, 1),
-                 "BGR": (2, 1, 0), "GBR": (1, 2, 0), "RBG": (0, 2, 1)}
-
-
-def dnrgb_packets(pixels, color_order="RGB", timeout_secs=2, leds_per_chunk=480):
-    """Yield DNRGB-framed UDP packets covering the full strip.
-
-    DNRGB (protocol 4) is WLED's realtime UDP format for long strips:
-
-        byte 0:    4                  (protocol = DNRGB)
-        byte 1:    timeout_secs       (WLED reverts when no packets arrive for this long)
-        byte 2-3:  start LED index, big-endian uint16
-        byte 4+:   RGB triples
-
-    Splitting at 480 LEDs/chunk keeps each packet's payload under the safe
-    UDP-over-Ethernet MTU (~1472 bytes) so nothing relies on IP fragmentation.
-    """
-    order = _COLOR_ORDERS[color_order]
-    n = len(pixels)
-    for start in range(0, n, leds_per_chunk):
-        chunk = pixels[start:start + leds_per_chunk]
-        header = bytes([4, timeout_secs, (start >> 8) & 0xFF, start & 0xFF])
-        body = bytearray(len(chunk) * 3)
-        for i, px in enumerate(chunk):
-            body[i*3 + 0] = px[order[0]]
-            body[i*3 + 1] = px[order[1]]
-            body[i*3 + 2] = px[order[2]]
-        yield header + bytes(body)

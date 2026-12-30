@@ -53,8 +53,11 @@ def make_handler(get_state, apply_patch, randomize, index_html_path):
                 length = int(self.headers.get("Content-Length", 0))
                 try:
                     patch = json.loads(self.rfile.read(length))
-                except json.JSONDecodeError:
+                except ValueError:  # malformed JSON or invalid UTF-8
                     self._send_json(400, {"error": "bad json"})
+                    return
+                if not isinstance(patch, dict):
+                    self._send_json(400, {"error": "expected a JSON object"})
                     return
                 self._send_json(200, apply_patch(patch))
             elif self.path == "/randomize":

@@ -5,10 +5,10 @@ These work on any single contiguous strip regardless of physical layout.
 
 import random
 
-from led_effects.common import _ColoredEffect
+from led_effects.common import ColoredEffect, Effect
 
 
-class Pulse(_ColoredEffect):
+class Pulse(ColoredEffect):
     """Every LED at its assigned color, scaled by an envelope of the audio.
 
     The envelope snaps up on rises and decays slowly on dips, so each beat is a
@@ -29,7 +29,7 @@ class Pulse(_ColoredEffect):
         self.gamma = gamma
         self.level = 0.0
 
-    def __call__(self, pixels, brightness, bands=None):
+    def __call__(self, pixels, brightness):
         if brightness > self.level:
             self.level += (brightness - self.level) * self.attack
         else:
@@ -42,7 +42,7 @@ class Pulse(_ColoredEffect):
         ]
 
 
-class Twinkle:
+class Twinkle(Effect):
     """Random LEDs sparkle on and fade out over subsequent frames.
 
     color_mode:
@@ -60,16 +60,14 @@ class Twinkle:
     """
     def __init__(self, num_leds, color_mode="palette_random",
                  color=(255, 255, 255), fade=0.9, fade_jitter=0.0, density=0.3):
-        self.num_leds = num_leds
-        self.color_mode = color_mode
-        self.color = tuple(color)
+        super().__init__(num_leds, color_mode, color)
         self.fade = fade
         self.fade_jitter = fade_jitter
         self.density = density
         self.state = [(0, 0, 0)] * num_leds
         self.fades = [fade] * num_leds
 
-    def __call__(self, pixels, brightness, bands=None):
+    def __call__(self, pixels, brightness):
         self.state = [
             (int(r * f), int(g * f), int(b * f))
             for (r, g, b), f in zip(self.state, self.fades)
@@ -88,14 +86,13 @@ class Twinkle:
                 else:  # palette_random
                     c = pixels[random.randrange(len(pixels))]
                 self.state[i] = c
-                if self.fade_jitter:
-                    jitter = random.uniform(-self.fade_jitter, self.fade_jitter)
-                    self.fades[i] = max(0.0, min(1.0, self.fade + jitter))
+                jitter = random.uniform(-self.fade_jitter, self.fade_jitter)
+                self.fades[i] = max(0.0, min(1.0, self.fade + jitter))
 
         return list(self.state)
 
 
-class Agents:
+class Agents(Effect):
     """Moving pixels that leave a fading tail behind them.
 
     Each agent walks the strip with a fixed direction and color. The trail
@@ -128,9 +125,7 @@ class Agents:
     def __init__(self, num_leds, color_mode="palette_linear", color=(255, 255, 255),
                  count=5, fade=0.85, base_speed=0.2, audio_speed=2.0,
                  boundary="wrap", flip_threshold=0.0, flip_probability=1.0):
-        self.num_leds = num_leds
-        self.color_mode = color_mode
-        self.color = tuple(color)
+        super().__init__(num_leds, color_mode, color)
         self.count = count
         self.fade = fade
         self.base_speed = base_speed
@@ -146,7 +141,11 @@ class Agents:
             for _ in range(count)
         ]
 
-    def __call__(self, pixels, brightness, bands=None):
+    def recolor(self):
+        for agent in self.agents:
+            agent[2] = None
+
+    def __call__(self, pixels, brightness):
         speed = self.base_speed + self.audio_speed * (brightness / 255.0)
         max_pos = self.num_leds - 1
 
@@ -184,7 +183,9 @@ class Agents:
             step_dir = 1 if agent[1] > 0 else -1
             i = start_int
             while True:
-                self.state[i % self.num_leds] = agent[2]
+                # When bouncing, the overshoot past an end isn't on the strip.
+                if self.boundary == "wrap" or 0 <= i < self.num_leds:
+                    self.state[i % self.num_leds] = agent[2]
                 if i == end_int:
                     break
                 i += step_dir
