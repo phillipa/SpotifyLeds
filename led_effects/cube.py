@@ -15,8 +15,26 @@ free, without needing to know how the four lines join at the pillars:
 """
 
 import random
+from dataclasses import dataclass
 
 from led_effects.common import ColoredEffect
+
+
+@dataclass(frozen=True)
+class CubeGeometry:
+    """LED counts for the cube: `lines` identical lines, each split into faces."""
+    lines: int
+    bottom_leds: int
+    vertical_leds: int
+    top_leds: int
+
+    @property
+    def leds_per_line(self):
+        return self.bottom_leds + self.vertical_leds + self.top_leds
+
+    @property
+    def num_leds(self):
+        return self.lines * self.leds_per_line
 
 
 class Cube(ColoredEffect):
@@ -26,25 +44,19 @@ class Cube(ColoredEffect):
     audio level. The top face stays dark. Lit LEDs take their color from the
     same palette/color resolution as the other effects.
     """
-    def __init__(self, num_leds, color_mode="palette_linear", color=(255, 255, 255),
-                 lines=4, leds_per_line=273,
-                 bottom_leds=91, vertical_leds=91, top_leds=91):
-        super().__init__(num_leds, color_mode, color)
-        self.lines = lines
-        self.leds_per_line = leds_per_line
-        self.bottom_leds = bottom_leds
-        self.vertical_leds = vertical_leds
-        self.top_leds = top_leds
+    def __init__(self, geometry, color_mode="palette_linear", color=(255, 255, 255)):
+        super().__init__(geometry.num_leds, color_mode, color)
+        self.geometry = geometry
 
     def __call__(self, pixels, brightness):
         colors = self._resolve_colors(pixels)
-        v_lit = int(round((brightness / 255.0) * self.vertical_leds))
+        v_lit = int(round((brightness / 255.0) * self.geometry.vertical_leds))
         out = [(0, 0, 0)] * self.num_leds
-        for line in range(self.lines):
-            base = line * self.leds_per_line
-            v_start = base + self.bottom_leds
+        for line in range(self.geometry.lines):
+            base = line * self.geometry.leds_per_line
+            v_start = base + self.geometry.bottom_leds
             # Bottom face: always lit.
-            for j in range(self.bottom_leds):
+            for j in range(self.geometry.bottom_leds):
                 out[base + j] = colors[base + j]
             # Vertical column: lit from the bottom up to v_lit.
             for j in range(v_lit):
@@ -69,21 +81,15 @@ class RisingEmbers(ColoredEffect):
     """
     MAX_EMBERS = 600
 
-    def __init__(self, num_leds, color_mode="palette_random", color=(255, 255, 255),
-                 lines=4, leds_per_line=273,
-                 bottom_leds=91, vertical_leds=91, top_leds=91,
+    def __init__(self, geometry, color_mode="palette_random", color=(255, 255, 255),
                  fade=0.85, base_speed=0.5, audio_speed=3.0, spawn_rate=0.6):
-        super().__init__(num_leds, color_mode, color)
-        self.lines = lines
-        self.leds_per_line = leds_per_line
-        self.bottom_leds = bottom_leds
-        self.vertical_leds = vertical_leds
-        self.top_leds = top_leds
+        super().__init__(geometry.num_leds, color_mode, color)
+        self.geometry = geometry
         self.fade = fade
         self.base_speed = base_speed
         self.audio_speed = audio_speed
         self.spawn_rate = spawn_rate
-        self.state = [(0, 0, 0)] * num_leds
+        self.state = [(0, 0, 0)] * self.num_leds
         self.embers = []  # each: [line, pos (float along the line's path), color]
 
     def _spawn_color(self, pixels):
@@ -100,11 +106,11 @@ class RisingEmbers(ColoredEffect):
 
         # Spawn new embers on the floor, more when the audio is loud.
         level = brightness / 255.0
-        expected = self.spawn_rate * level * self.lines
+        expected = self.spawn_rate * level * self.geometry.lines
         n_new = int(expected) + (1 if random.random() < (expected % 1.0) else 0)
         for _ in range(min(n_new, self.MAX_EMBERS - len(self.embers))):
-            line = random.randrange(self.lines)
-            pos = random.uniform(0, self.bottom_leds)
+            line = random.randrange(self.geometry.lines)
+            pos = random.uniform(0, self.geometry.bottom_leds)
             self.embers.append([line, pos, self._spawn_color(pixels)])
 
         # Move each ember up its line's path; drop it once it runs off the top.
@@ -112,9 +118,9 @@ class RisingEmbers(ColoredEffect):
         alive = []
         for line, pos, col in self.embers:
             pos += speed
-            if pos >= self.leds_per_line:
+            if pos >= self.geometry.leds_per_line:
                 continue
-            self.state[line * self.leds_per_line + int(pos)] = col
+            self.state[line * self.geometry.leds_per_line + int(pos)] = col
             alive.append([line, pos, col])
         self.embers = alive
 
